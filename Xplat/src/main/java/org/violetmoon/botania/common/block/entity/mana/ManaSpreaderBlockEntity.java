@@ -48,6 +48,7 @@ import org.violetmoon.botania.api.block.capabilities.WandBindable;
 import org.violetmoon.botania.api.block.capabilities.Wandable;
 import org.violetmoon.botania.api.block.entity.Bound;
 import org.violetmoon.botania.api.client.capability.WandHUD;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.api.internal.ManaBurst;
 import org.violetmoon.botania.api.mana.BasicLensItem;
 import org.violetmoon.botania.api.mana.BurstProperties;
@@ -63,16 +64,25 @@ import org.violetmoon.botania.client.core.helper.RenderHelper;
 import org.violetmoon.botania.common.block.entity.BotaniaBlockEntities;
 import org.violetmoon.botania.common.block.entity.ExposedSimpleInventoryBlockEntity;
 import org.violetmoon.botania.common.block.mana.ManaSpreaderBlock;
-import org.violetmoon.botania.common.entity.ManaBurstEntity;
 import org.violetmoon.botania.common.entity.ManaBurstEntity.PositionProperties;
+import org.violetmoon.botania.common.entity.ManaBurstEntity;
 import org.violetmoon.botania.common.handler.BotaniaSounds;
 import org.violetmoon.botania.common.handler.ManaNetworkHandler;
 import org.violetmoon.botania.common.item.LexicaBotaniaItem;
 import org.violetmoon.botania.xplat.BotaniaConfig;
 
+import dev.ryanhcode.sable.companion.SableCompanion;
+import dev.ryanhcode.sable.companion.SubLevelAccess;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
+
+import static java.lang.Math.asin;
+import static java.lang.Math.atan2;
 
 public class ManaSpreaderBlockEntity extends ExposedSimpleInventoryBlockEntity
 		implements WandBindable, Bound, KeyLocked, ThrottledPacket<ManaSpreaderBlockEntity>, ManaSpreader, Wandable {
@@ -658,8 +668,31 @@ public class ManaSpreaderBlockEntity extends ExposedSimpleInventoryBlockEntity
 
 	@Override
 	public boolean bindTo(Player player, ItemStack wand, BlockPos pos, Direction side) {
-		Vec3 thisVec = Vec3.atCenterOf(getBlockPos());
-		Vec3 blockVec = getBlockCenter(pos, player.level());
+		Vec3 thisVec = SableCompat.transformFromSable(player.level(), Vec3.atCenterOf(getBlockPos()));
+		Vec3 blockVec = SableCompat.transformFromSable(player.level(), getBlockCenter(pos, player.level()));
+
+		SubLevelAccess subLevel = SableCompanion.INSTANCE.getContaining(player.level(), getBlockPos());
+		if (subLevel != null) {
+			Pose3dc pose = subLevel.logicalPose();
+
+			// Извлекаем оси sublevel через два вызова transformPosition
+			// Берём любую точку в мировом пространстве — thisVec уже в мировых координатах
+			// Но transformPosition ожидает локальные — нужна другая точка отсчёта
+			Vec3 worldOrigin = pose.transformPosition(Vec3.ZERO);  // начало sublevel в мировых координатах
+			Vec3 worldAxisX  = pose.transformPosition(new Vec3(1, 0, 0)).subtract(worldOrigin);
+			Vec3 worldAxisY  = pose.transformPosition(new Vec3(0, 1, 0)).subtract(worldOrigin);
+			Vec3 worldAxisZ  = pose.transformPosition(new Vec3(0, 0, 1)).subtract(worldOrigin);
+
+			Vec3 diffVecWorld = blockVec.subtract(thisVec);
+
+			// Проецируем мировой вектор на локальные оси sublevel (R^T * v)
+			double localX = diffVecWorld.dot(worldAxisX);
+			double localY = diffVecWorld.dot(worldAxisY);
+			double localZ = diffVecWorld.dot(worldAxisZ);
+
+			blockVec = thisVec.add(localX, localY, localZ);
+		}
+
 
 		// [VanillaCopy] LookControl::getXRotD() and getYRotD()
 		double xd = blockVec.x - thisVec.x;
