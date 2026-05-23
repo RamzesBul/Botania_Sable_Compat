@@ -24,6 +24,7 @@ import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.client.core.helper.RenderHelper;
 import org.violetmoon.botania.client.xplat.ClientXplatAbstractions;
 import org.violetmoon.botania.common.entity.SparkBaseEntity;
@@ -67,7 +68,7 @@ public abstract class BaseSparkRenderer<T extends SparkBaseEntity> extends Entit
 
 		VertexConsumer buffer = buffers.getBuffer(RenderHelper.SPARK);
 		ms.pushPose();
-		ms.mulPose(entityRenderDispatcher.cameraOrientation());
+        ms.mulPose(SableCompat.transformCameraOrientation(entityRenderDispatcher, tEntity));
 		renderIcon(ms, buffer, iicon, iconColor);
 
 		ms.pushPose();
