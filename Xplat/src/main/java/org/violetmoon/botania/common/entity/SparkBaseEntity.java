@@ -21,10 +21,16 @@ import net.minecraft.world.level.Level;
 import org.violetmoon.botania.api.entity.SparkEntity;
 import org.violetmoon.botania.api.mana.capability.ManaCollisionGhost;
 
+import dev.ryanhcode.sable.companion.SableCompanion;
+import dev.ryanhcode.sable.companion.SubLevelAccess;
+import org.jetbrains.annotations.Nullable;
+
 public abstract class SparkBaseEntity extends Entity implements SparkEntity, ManaCollisionGhost {
 	private static final String TAG_INVIS = "invis";
 	private static final String TAG_NETWORK = "network";
 	private static final EntityDataAccessor<Integer> NETWORK = SynchedEntityData.defineId(SparkBaseEntity.class, EntityDataSerializers.INT);
+    @Nullable
+    private SubLevelAccess sublevel = null;
 
 	public SparkBaseEntity(EntityType<?> entityType, Level level) {
 		super(entityType, level);
@@ -77,4 +83,12 @@ public abstract class SparkBaseEntity extends Entity implements SparkEntity, Man
 		compound.putInt(TAG_NETWORK, getNetwork().getId());
 	}
 
+    @Nullable
+    public SubLevelAccess getSubLevel() {
+        return this.sublevel;
+    }
+
+    public void setSubLevel() {
+        this.sublevel = SableCompanion.INSTANCE.getContaining(this.level(), this.position());
+    }
 }

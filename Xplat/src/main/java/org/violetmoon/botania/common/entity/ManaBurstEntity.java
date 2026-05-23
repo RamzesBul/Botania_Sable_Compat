@@ -64,10 +64,6 @@ import org.violetmoon.botania.common.proxy.Proxy;
 import org.violetmoon.botania.mixin.ProjectileAccessor;
 import org.violetmoon.botania.xplat.BotaniaConfig;
 
-import dev.ryanhcode.sable.companion.SableCompanion;
-import dev.ryanhcode.sable.companion.SubLevelAccess;
-import dev.ryanhcode.sable.companion.math.BoundingBox3d;
-import dev.ryanhcode.sable.companion.math.Pose3dc;
 import org.jetbrains.annotations.Nullable;
 
 public class ManaBurstEntity extends ThrowableProjectile implements ManaBurst {
@@ -875,7 +871,7 @@ public class ManaBurstEntity extends ThrowableProjectile implements ManaBurst {
 		}
 
 		public boolean contentsEqual(Level world) {
-			if (isInvalidIn(world) && !SableCompanion.INSTANCE.isInPlotGrid(world, coords)) {
+			if (isInvalidIn(world)) {
 				return false;
 			}
 

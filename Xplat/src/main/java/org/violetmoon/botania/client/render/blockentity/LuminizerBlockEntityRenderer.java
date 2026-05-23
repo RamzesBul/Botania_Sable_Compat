@@ -20,6 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import org.violetmoon.botania.api.block.entity.RadiusDescriptor;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.client.core.handler.ClientTickHandler;
 import org.violetmoon.botania.client.core.helper.RenderHelper;
 import org.violetmoon.botania.common.block.entity.LuminizerBlockEntity;
@@ -54,7 +55,7 @@ public class LuminizerBlockEntityRenderer implements BlockEntityRenderer<Luminiz
 		float scale = 0.75F;
 		ms.scale(scale, scale, scale);
 
-		ms.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+        ms.mulPose(SableCompat.transformCameraOrientation(mc.getEntityRenderDispatcher(), tile));
 
 		float off = 0.25F;
 		ms.translate(0F, off, 0F);
