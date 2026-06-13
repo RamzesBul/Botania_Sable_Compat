@@ -14,7 +14,6 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.protocol.Packet;
@@ -37,6 +36,7 @@ import net.minecraft.world.phys.Vec3;
 import org.violetmoon.botania.api.block.capabilities.PhantomInkableBlock;
 import org.violetmoon.botania.api.block.capabilities.WandBindable;
 import org.violetmoon.botania.api.block.entity.Bound;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.client.fx.WispParticleData;
 import org.violetmoon.botania.common.block.LuminizerBlock;
 import org.violetmoon.botania.common.entity.LuminizerMoverEntity;
@@ -99,13 +99,13 @@ public class LuminizerBlockEntity extends BlockEntity implements WandBindable, B
 		}
 		Vec3 vec = self.getMovementVector(nextDest);
 		double dist = 0.1;
-		int size = (int) (vec.length() / dist);
+		int size = Math.max(1, (int) (vec.length() / dist));
 		int count = 10;
 		int start = self.ticksElapsed % size;
 
 		Vec3 vecMag = vec.normalize().scale(dist);
 		Vec3 vecTip = vecMag.scale(start)
-				.add(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
+				.add(SableCompat.transformFromSable(level, worldPosition.getCenter()));
 
 		double radPer = Math.PI / 16.0;
 		float mul = 0.5F;
@@ -138,9 +138,9 @@ public class LuminizerBlockEntity extends BlockEntity implements WandBindable, B
 		if (endpoint == null) {
 			return;
 		}
-		Vec3i offset = endpoint.subtract(worldPosition);
+		Vec3 offset = self.getMovementVector(endpoint);
 		for (ThrownEnderpearl pearl : enderPearls) {
-			pearl.teleportRelative(offset.getX(), offset.getY(), offset.getZ());
+			pearl.teleportRelative(offset.x, offset.y, offset.z);
 		}
 	}
 
@@ -205,11 +205,9 @@ public class LuminizerBlockEntity extends BlockEntity implements WandBindable, B
 	}
 
 	private Vec3 getMovementVector(BlockPos dest) {
-		return new Vec3(
-				dest.getX() - worldPosition.getX(),
-				dest.getY() - worldPosition.getY(),
-				dest.getZ() - worldPosition.getZ()
-		);
+		Vec3 start = SableCompat.transformFromSable(level, Vec3.atCenterOf(worldPosition));
+		Vec3 end = SableCompat.transformFromSable(level, Vec3.atCenterOf(dest));
+		return end.subtract(start);
 	}
 
 	@Nullable
@@ -226,8 +224,11 @@ public class LuminizerBlockEntity extends BlockEntity implements WandBindable, B
 
 	@Override
 	public boolean bindTo(Player player, ItemStack wand, BlockPos pos, Direction side) {
+        BlockPos realPos = SableCompat.transformFromSable(player.level(), pos);
+        BlockPos realBlockPos = SableCompat.transformFromSable(player.level(), getBlockPos());
+
 		if (!(player.level().getBlockState(pos).getBlock() instanceof LuminizerBlock)
-				|| pos.distSqr(getBlockPos()) > MAX_DIST * MAX_DIST) {
+				|| realPos.distSqr(realBlockPos) > MAX_DIST * MAX_DIST) {
 			return false;
 		}
 
