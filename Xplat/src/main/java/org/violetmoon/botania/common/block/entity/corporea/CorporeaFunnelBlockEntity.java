@@ -19,6 +19,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import org.violetmoon.botania.api.corporea.CorporeaHelper;
 import org.violetmoon.botania.api.corporea.CorporeaRequestMatcher;
@@ -29,6 +30,8 @@ import org.violetmoon.botania.common.helper.FilterHelper;
 import org.violetmoon.botania.xplat.BlockInventoryAccess;
 import org.violetmoon.botania.xplat.XplatAbstractions;
 
+import dev.ryanhcode.sable.companion.SableCompanion;
+import dev.ryanhcode.sable.companion.SubLevelAccess;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 
@@ -83,12 +86,29 @@ public class CorporeaFunnelBlockEntity extends BaseCorporeaBlockEntity implement
 		List<ItemStack> stacks = CorporeaHelper.instance().requestItem(request, count, spark, entity, true).stacks();
 		spark.onItemsRequested(stacks);
 		for (ItemStack reqStack : stacks) {
-			if ((!oneBelowAccess.hasInventory() || !oneBelowAccess.insertEntirely(reqStack))
-					&& (!twoBelowAccess.hasInventory() || !twoBelowAccess.insertEntirely(reqStack))) {
+			if (!insertBelow(reqStack, 1, oneBelowAccess)
+					&& !insertBelow(reqStack, 2, twoBelowAccess)) {
 				ItemEntity item = new ItemEntity(level, spark.entity().getX(), spark.entity().getY(), spark.entity().getZ(), reqStack);
 				level.addFreshEntity(item);
 			}
 		}
+	}
+	private boolean insertBelow(ItemStack stack, int offset, BlockInventoryAccess localAccess) {
+		if (localAccess.hasInventory()) {
+			return localAccess.insertEntirely(stack);
+		}
+
+		BlockPos localBelow = worldPosition.below(offset);
+		SubLevelAccess funnelSubLevel = SableCompanion.INSTANCE.getContaining(level, worldPosition);
+		BlockInventoryAccess access = SableCompanion.INSTANCE.runIncludingSubLevels(
+				level, Vec3.atCenterOf(localBelow), true, funnelSubLevel, (subLevel, pos) -> {
+					if (pos.equals(localBelow)) {
+						return null;
+					}
+					BlockInventoryAccess candidate = XplatAbstractions.instance().getInventoryAccess(level, pos, Direction.UP, false);
+					return candidate.hasInventory() ? candidate : null;
+				});
+		return access != null && access.insertEntirely(stack);
 	}
 
 }
