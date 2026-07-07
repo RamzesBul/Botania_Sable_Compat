@@ -31,6 +31,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import org.violetmoon.botania.api.BotaniaAPI;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.api.item.WireframeCoordinateListProvider;
 import org.violetmoon.botania.api.item.capability.CoordBoundItem;
 import org.violetmoon.botania.client.core.handler.ClientTickHandler;
@@ -124,7 +125,9 @@ public final class BoundBlockRenderer {
 			double renderPosZ = camera.getPosition().z();
 
 			ms.pushPose();
-			ms.translate(pos.getX() - renderPosX, pos.getY() - renderPosY, pos.getZ() - renderPosZ);
+			if (!SableCompat.applySubLevelPose(ms, level, pos, camera.getPosition())) {
+				ms.translate(pos.getX() - renderPosX, pos.getY() - renderPosY, pos.getZ() - renderPosZ);
+			}
 
 			VertexConsumer buffer = buffers.getBuffer(thick ? RenderHelper.LINE_5_NO_DEPTH : RenderHelper.LINE_1_NO_DEPTH);
 			renderBlockOutline(ms, buffer, shape, color);
