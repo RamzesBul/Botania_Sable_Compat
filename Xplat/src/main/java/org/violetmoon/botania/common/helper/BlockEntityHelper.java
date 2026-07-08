@@ -10,8 +10,8 @@
 package org.violetmoon.botania.common.helper;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -22,6 +22,9 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
+
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Nullable;
@@ -41,31 +44,42 @@ public final class BlockEntityHelper {
 	@Nullable
 	public static BlockPos getClosestMatchingBlockEntity(Level level, BlockPos center,
 			int rangeLimit, Predicate<BlockEntity> blockEntityPredicate) {
-		long minDist = Long.MAX_VALUE;
-		long limitSquared = (long) rangeLimit * rangeLimit;
-		BlockPos closestPos = null;
+		double limitSquared = (double) rangeLimit * rangeLimit;
+		// Mutable trackers shared by the local and cross-sub-level scans (accessed from the lambda below).
+		double[] minDist = { Double.MAX_VALUE };
+		BlockPos[] closestPos = { null };
 
+		BiConsumer<BlockPos, BlockEntity> evaluate = (pos, be) -> {
+			// Sable-aware distance: candidate and center may sit on different levels/sub-levels.
+			double dist = SableCompat.distanceSqr(level, center, pos);
+			if (dist <= minDist[0] && dist <= limitSquared && blockEntityPredicate.test(be)) {
+				minDist[0] = dist;
+				closestPos[0] = pos.immutable();
+			}
+		};
+
+		// 1) Local scan in the center's own coordinate space (same world, or the same sub-level plot).
 		// POIs might be an even more efficient option for this, but there can only be one POI type per block state
 		List<ChunkPos> chunkPosList = chunksAroundBlock(center, rangeLimit).toList();
 
 		for (ChunkPos chunkPos : chunkPosList) {
 			LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
 			if (chunk != null) {
-				for (Map.Entry<BlockPos, BlockEntity> entry : chunk.getBlockEntities().entrySet()) {
-					BlockPos pos = entry.getKey();
-					long dist = MathHelper.distSqr(center, pos);
-					if (dist > minDist || dist > limitSquared) {
-						continue;
-					}
-					if (blockEntityPredicate.test(entry.getValue())) {
-						minDist = dist;
-						closestPos = pos;
-					}
-				}
+				chunk.getBlockEntities().forEach(evaluate);
 			}
 		}
 
-		return closestPos;
+		// 2) Cross-level scan: block-entities of nearby sub-levels, plus (when the center itself is on a
+		// sub-level) the surrounding world. Handles every mixed global/sub-level combination in world
+		// space; all three helper calls are no-ops when Sable is absent. Double-visiting a candidate is
+		// harmless since evaluation is idempotent.
+		Vec3 worldCenter = SableCompat.transformFromSable(level, Vec3.atCenterOf(center));
+		SableCompat.forEachBlockEntityInNearbySubLevels(level, worldCenter, rangeLimit, evaluate);
+		if (SableCompat.isOnSubLevel(level, center)) {
+			SableCompat.forEachWorldBlockEntityNear(level, worldCenter, rangeLimit, evaluate);
+		}
+
+		return closestPos[0];
 	}
 
 	/**

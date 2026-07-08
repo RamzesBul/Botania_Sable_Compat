@@ -58,6 +58,9 @@ public abstract class BindableSpecialFlowerBlockEntity<T> extends SpecialFlowerB
 	private static final String TAG_BINDING = "binding";
 	private static final String TAG_AUTO_BINDING = "autoBinding";
 
+	// How often (in ticks) an unbound flower re-attempts binding in a Sable sub-level context (Phase 3).
+	private static final int REBIND_INTERVAL = 20;
+
 	/**
 	 * Superclass (or interface) of all BlockEntities that this flower is able to bind to.
 	 */
@@ -110,6 +113,16 @@ public abstract class BindableSpecialFlowerBlockEntity<T> extends SpecialFlowerB
 				&& level.isLoaded(bindingPos) && findBindCandidateAt(bindingPos) != null
 				&& SableCompat.distanceSqr(level, getBlockPos(), bindingPos) > (double) getBindingRadius() * getBindingRadius()) {
 			setBindingPos(null);
+		}
+
+		// Phase 3: sub-levels move around, so a flower that lost its binding (drifted out of range above,
+		// or never found one) should be able to re-acquire the nearest target as sub-levels drift back
+		// into range. Periodically re-attempt auto-binding while unbound. Gated to Sable contexts and a
+		// tick interval so regular-world flowers behave exactly as before. Mirrors the Spark network
+		// re-linking approach.
+		if (level != null && !level.isClientSide() && bindingPos == null && level.getGameTime() % REBIND_INTERVAL == 0
+				&& SableCompat.hasSubLevelContext(level, getBlockPos(), getBindingRadius())) {
+			setBindingPos(findClosestTarget());
 		}
 
 		//First time the flower has been placed. This is the best time to check it; /setblock and friends don't call
