@@ -39,10 +39,10 @@ import org.violetmoon.botania.api.BotaniaAPI;
 import org.violetmoon.botania.api.BotaniaAPIClient;
 import org.violetmoon.botania.api.block.capabilities.WandBindable;
 import org.violetmoon.botania.api.client.capability.WandHUD;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.api.mana.ManaReceiver;
 import org.violetmoon.botania.client.core.helper.RenderHelper;
 import org.violetmoon.botania.common.helper.BlockEntityHelper;
-import org.violetmoon.botania.common.helper.MathHelper;
 import org.violetmoon.botania.common.item.BotaniaItems;
 
 import org.jetbrains.annotations.Nullable;
@@ -101,6 +101,16 @@ public abstract class BindableSpecialFlowerBlockEntity<T> extends SpecialFlowerB
 	@Override
 	protected void tickFlower() {
 		super.tickFlower();
+
+		// A bound Sable sub-level can drift away in world space (its logical binding pos stays valid,
+		// but the target may leave the link range). Re-validate each tick and drop the binding once the
+		// still-loaded, still-present target is out of range. Bindings within the same sub-level keep a
+		// constant world distance (both endpoints share the same pose), so they are never dropped here.
+		if (level != null && !level.isClientSide() && bindingPos != null
+				&& level.isLoaded(bindingPos) && findBindCandidateAt(bindingPos) != null
+				&& SableCompat.distanceSqr(level, getBlockPos(), bindingPos) > (double) getBindingRadius() * getBindingRadius()) {
+			setBindingPos(null);
+		}
 
 		//First time the flower has been placed. This is the best time to check it; /setblock and friends don't call
 		//the typical setPlacedBy method that player-placements do.
@@ -180,7 +190,10 @@ public abstract class BindableSpecialFlowerBlockEntity<T> extends SpecialFlowerB
 	}
 
 	public boolean wouldBeValidBinding(@Nullable BlockPos pos) {
-		if (level == null || pos == null || !level.isLoaded(pos) || MathHelper.distSqr(getBlockPos(), pos) > (long) getBindingRadius() * getBindingRadius()) {
+		// Sable-aware distance so binding works across levels/sub-levels (flower and target may live
+		// in different coordinate spaces); a raw coordinate distance would be meaningless there.
+		if (level == null || pos == null || !level.isLoaded(pos)
+				|| SableCompat.distanceSqr(level, getBlockPos(), pos) > (double) getBindingRadius() * getBindingRadius()) {
 			return false;
 		} else {
 			return findBindCandidateAt(pos) != null;
