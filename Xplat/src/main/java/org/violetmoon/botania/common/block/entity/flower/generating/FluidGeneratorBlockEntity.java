@@ -8,8 +8,10 @@
  */
 package org.violetmoon.botania.common.block.entity.flower.generating;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -29,6 +31,7 @@ import org.violetmoon.botania.api.block.entity.GeneratingFlowerBlockEntity;
 import org.violetmoon.botania.api.block.entity.RadiusDescriptor;
 import org.violetmoon.botania.api.block.entity.SpecialFlowerBlockEntity;
 import org.violetmoon.botania.api.block.state.BotaniaStateProperties;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.client.fx.WispParticleData;
 import org.violetmoon.botania.common.component.BotaniaDataComponents;
 import org.violetmoon.botania.mixin.FlowingFluidAccessor;
@@ -81,7 +84,12 @@ public abstract class FluidGeneratorBlockEntity extends GeneratingFlowerBlockEnt
 
 		if (getMana() < getMaxMana()) {
 
-			for (BlockPos pos : getShuffledPositionsAround(getEffectivePos())) {
+			// Own 3x3 (covers the regular world and the flower's own sub-level), plus any cells physically
+			// occupied by neighbouring sub-levels so water on an adjacent sub-level is seen too.
+			List<BlockPos> scanPositions = new ArrayList<>(Arrays.asList(getShuffledPositionsAround(getEffectivePos())));
+			scanPositions.addAll(SableCompat.fluidScanPositionsOnOtherSubLevels(level, getEffectivePos()));
+
+			for (BlockPos pos : scanPositions) {
 
 				FluidState fluidState = level.getFluidState(pos);
 				if (!fluidState.is(consumedFluid) || !fluidState.isSource()) {
