@@ -8,8 +8,6 @@
  */
 package org.violetmoon.botania.common.block.entity.flower.generating;
 
-import java.util.Optional;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -26,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 
 import org.violetmoon.botania.api.block.entity.GeneratingFlowerBlockEntity;
 import org.violetmoon.botania.api.block.entity.RadiusDescriptor;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.common.block.entity.BotaniaBlockEntities;
 
 public class KekimurusBlockEntity extends GeneratingFlowerBlockEntity {
@@ -45,10 +44,26 @@ public class KekimurusBlockEntity extends GeneratingFlowerBlockEntity {
 		}
 
 		BlockPos effectivePos = getEffectivePos();
-		Optional<BlockPos> cakePos = BlockPos.findClosestMatch(effectivePos, RANGE, RANGE,
-				pos -> getLevel().getBlockState(pos).getBlock() instanceof CakeBlock);
-		if (cakePos.isPresent()) {
-			BlockPos pos = cakePos.get();
+
+		// Closest cake on the flower's own level (its own sub-level, or the world).
+		BlockPos best = BlockPos.findClosestMatch(effectivePos, RANGE, RANGE,
+				pos -> getLevel().getBlockState(pos).getBlock() instanceof CakeBlock).orElse(null);
+		double bestDistSq = best != null ? SableCompat.distanceSqr(getLevel(), effectivePos, best) : Double.MAX_VALUE;
+
+		// Cakes on other levels physically within range: neighbouring sub-levels, or the surrounding world when
+		// the flower itself sits on a sub-level. Pick the overall closest by world distance.
+		for (BlockPos pos : SableCompat.blockScanPositionsOnOtherLevels(getLevel(), effectivePos, RANGE, RANGE)) {
+			if (getLevel().getBlockState(pos).getBlock() instanceof CakeBlock) {
+				double distSq = SableCompat.distanceSqr(getLevel(), effectivePos, pos);
+				if (distSq < bestDistSq) {
+					bestDistSq = distSq;
+					best = pos;
+				}
+			}
+		}
+
+		if (best != null) {
+			BlockPos pos = best;
 			BlockState state = getLevel().getBlockState(pos);
 			int nextSlicesEaten = state.getValue(CakeBlock.BITES) + 1;
 			if (nextSlicesEaten > CakeBlock.MAX_BITES) {
