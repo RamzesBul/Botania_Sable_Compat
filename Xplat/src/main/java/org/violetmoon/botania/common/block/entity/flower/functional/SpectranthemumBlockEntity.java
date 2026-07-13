@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 
 import org.violetmoon.botania.api.block.entity.FunctionalFlowerBlockEntity;
 import org.violetmoon.botania.api.block.entity.RadiusDescriptor;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.api.entity.attachment.ItemLifetime;
 import org.violetmoon.botania.api.item.capability.ManaItem;
 import org.violetmoon.botania.common.block.entity.BotaniaBlockEntities;
@@ -67,7 +68,10 @@ public class SpectranthemumBlockEntity extends FunctionalFlowerBlockEntity {
 			}
 
 			// TODO: maybe teleport fewer items if the cost is too much?
-			double cost = BASE_COST * stack.getCount() * Math.sqrt(bindPos.distToCenterSqr(item.position()));
+			// World-aware distance: bindPos may be a sub-level's plot-grid coordinate (far from the item's world
+			// position), so a raw coordinate distance would be astronomical and the teleport would never afford.
+			double cost = BASE_COST * stack.getCount()
+					* Math.sqrt(SableCompat.distanceSqr(getLevel(), Vec3.atCenterOf(bindPos), item.position()));
 			if (getMana() >= cost) {
 				spawnExplosionParticles(item, 10);
 				BlockPos sourcePos = item.blockPosition();
