@@ -29,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import org.violetmoon.botania.api.block.capabilities.Wandable;
 import org.violetmoon.botania.api.block.entity.FunctionalFlowerBlockEntity;
@@ -46,6 +47,8 @@ import org.violetmoon.botania.xplat.BlockInventoryAccess;
 import org.violetmoon.botania.xplat.BotaniaConfig;
 import org.violetmoon.botania.xplat.XplatAbstractions;
 
+import dev.ryanhcode.sable.companion.SableCompanion;
+import dev.ryanhcode.sable.companion.SubLevelAccess;
 import it.unimi.dsi.fastutil.Hash;
 import it.unimi.dsi.fastutil.objects.ObjectOpenCustomHashSet;
 import org.jetbrains.annotations.Nullable;
@@ -119,16 +122,42 @@ public class HopperhockBlockEntity extends FunctionalFlowerBlockEntity implement
 			return;
 		}
 
+		Map<Direction, InventoryTarget> targets = new EnumMap<>(Direction.class);
+		for (Direction dir : DIRECTIONS) {
+			InventoryTarget target = resolveInventory(outPos, dir);
+			if (target != null) {
+				targets.put(dir, target);
+			}
+		}
+		if (targets.isEmpty()) {
+			return;
+		}
+
 		Map<Direction, List<ItemStack>> directionFilters = new EnumMap<>(Direction.class);
 		Set<Direction> unfilteredDirections = EnumSet.noneOf(Direction.class);
-		findFilterDirections(outPos, unfilteredDirections, directionFilters);
+		findFilterDirections(targets, unfilteredDirections, directionFilters);
 		if (directionFilters.isEmpty() && unfilteredDirections.isEmpty()) {
 			return;
 		}
 
-		if (moveItems(items, directionFilters, unfilteredDirections) && getMana() > 0) {
+		if (moveItems(items, targets, directionFilters, unfilteredDirections) && getMana() > 0) {
 			addMana(-1);
 		}
+	}
+
+	private record InventoryTarget(BlockPos pos, BlockInventoryAccess access) {}
+
+	@Nullable
+	private InventoryTarget resolveInventory(BlockPos outPos, Direction dir) {
+		BlockPos localNeighbor = outPos.relative(dir);
+		SubLevelAccess flowerSubLevel = SableCompanion.INSTANCE.getContaining(level, outPos);
+		return SableCompanion.INSTANCE.runIncludingSubLevels(
+				level, Vec3.atCenterOf(localNeighbor), true, flowerSubLevel, (subLevel, pos) -> {
+					BlockInventoryAccess access = pos.equals(localNeighbor)
+							? adjacentInventories.get(dir)
+							: XplatAbstractions.instance().getInventoryAccess(level, pos, dir.getOpposite(), false);
+					return access.hasInventory() ? new InventoryTarget(pos.immutable(), access) : null;
+				});
 	}
 
 	public HopperhockFilterType getFilterType() {
@@ -136,27 +165,24 @@ public class HopperhockBlockEntity extends FunctionalFlowerBlockEntity implement
 				.orElse(HopperhockFilterType.ACCEPT_IN_FRAME);
 	}
 
-	private void findFilterDirections(BlockPos outPos, Set<Direction> unfilteredDirections,
+	private void findFilterDirections(Map<Direction, InventoryTarget> targets, Set<Direction> unfilteredDirections,
 			Map<Direction, List<ItemStack>> directionFilters) {
-		for (Direction dir : DIRECTIONS) {
-			BlockPos inventoryPos = outPos.relative(dir);
-
-			if (adjacentInventories.get(dir).hasInventory()) {
-				List<ItemStack> filter = getFilterType() != HopperhockFilterType.ACCEPT_ALL
-						// don't bother looking for filters if the flower ignores them anyway
-						? FilterHelper.getFiltersOnBlock(level, inventoryPos, true)
-						: List.of();
-				if (filter.isEmpty()) {
-					unfilteredDirections.add(dir);
-				} else {
-					directionFilters.put(dir, filter);
-				}
+		for (Map.Entry<Direction, InventoryTarget> entry : targets.entrySet()) {
+			BlockPos inventoryPos = entry.getValue().pos();
+			List<ItemStack> filter = getFilterType() != HopperhockFilterType.ACCEPT_ALL
+					// don't bother looking for filters if the flower ignores them anyway
+					? FilterHelper.getFiltersOnBlock(level, inventoryPos, true)
+					: List.of();
+			if (filter.isEmpty()) {
+				unfilteredDirections.add(entry.getKey());
+			} else {
+				directionFilters.put(entry.getKey(), filter);
 			}
 		}
 	}
 
-	private boolean moveItems(List<ItemEntity> items, Map<Direction, List<ItemStack>> directionFilters,
-			Set<Direction> unfilteredDirections) {
+	private boolean moveItems(List<ItemEntity> items, Map<Direction, InventoryTarget> targets,
+			Map<Direction, List<ItemStack>> directionFilters, Set<Direction> unfilteredDirections) {
 		Set<ItemStack> failedInserts = null;
 		boolean pulledAny = false;
 		for (Iterator<ItemEntity> iterator = items.iterator(); iterator.hasNext();) {
@@ -169,11 +195,11 @@ public class HopperhockBlockEntity extends FunctionalFlowerBlockEntity implement
 			int originalCount = stack.getCount();
 
 			for (Map.Entry<Direction, List<ItemStack>> entry : directionFilters.entrySet()) {
-				stack = insertStack(entry.getKey(), stack, entry.getValue());
+				stack = insertStack(targets, entry.getKey(), stack, entry.getValue());
 			}
 
 			for (Direction dir : unfilteredDirections) {
-				stack = insertStack(dir, stack, List.of());
+				stack = insertStack(targets, dir, stack, List.of());
 			}
 
 			if (stack.getCount() == originalCount) {
@@ -208,9 +234,10 @@ public class HopperhockBlockEntity extends FunctionalFlowerBlockEntity implement
 		return pulledAny;
 	}
 
-	private ItemStack insertStack(Direction dir, ItemStack stack, List<ItemStack> filter) {
-		BlockInventoryAccess inventoryAccess = adjacentInventories.get(dir);
-		return canAcceptItem(stack, filter, getFilterType()) ? inventoryAccess.insert(stack) : stack;
+	private ItemStack insertStack(Map<Direction, InventoryTarget> targets, Direction dir, ItemStack stack, List<ItemStack> filter) {
+		return canAcceptItem(stack, filter, getFilterType())
+				? targets.get(dir).access().insert(stack)
+				: stack;
 	}
 
 	public static boolean canAcceptItem(ItemStack stack, List<ItemStack> filter, HopperhockFilterType filterType) {
