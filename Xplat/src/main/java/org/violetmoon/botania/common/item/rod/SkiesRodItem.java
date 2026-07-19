@@ -29,6 +29,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import org.violetmoon.botania.api.block.entity.Avatar;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.api.item.capability.AvatarWieldable;
 import org.violetmoon.botania.api.mana.ManaItemHandler;
 import org.violetmoon.botania.api.mana.ManaReceiver;
@@ -172,7 +173,11 @@ public class SkiesRodItem extends Item {
 					gameTime - AVATAR_COOLDOWN);
 
 			if (receiver.getCurrentMana() >= COST && avatar.isEnabled()) {
-				AABB aabb = MathHelper.inflateBoxAround(pos, 5, 3);
+				// Players are world-space entities, but an avatar on a sub-level reports its position in plot-grid
+				// coords far from world space; a detection box built there never intersects anyone. Centre it on the
+				// avatar's world position instead. A no-op in the regular world, so vanilla behaviour is unchanged.
+				BlockPos worldPos = SableCompat.transformFromSable(level, pos);
+				AABB aabb = MathHelper.inflateBoxAround(worldPos, 5, 3);
 				List<ServerPlayer> players = level.getPlayers(
 						player -> player.canBeSeenByAnyone() && player.getBoundingBox().intersects(aabb));
 				for (Player player : players) {
