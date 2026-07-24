@@ -25,7 +25,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.Vec3;
 
-import vazkii.botania.api.compat.Sable.SableCompat;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 
 // [VanillaCopy] ItemPickupParticle, but with BlockPos as target instead of an entity
 public class FlowerItemPickupParticle extends Particle {
