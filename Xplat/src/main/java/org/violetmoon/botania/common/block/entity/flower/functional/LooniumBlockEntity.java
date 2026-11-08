@@ -65,6 +65,7 @@ import net.minecraft.world.scores.Team;
 import org.violetmoon.botania.api.BotaniaAPI;
 import org.violetmoon.botania.api.block.entity.FunctionalFlowerBlockEntity;
 import org.violetmoon.botania.api.block.entity.RadiusDescriptor;
+import org.violetmoon.botania.api.compat.Sable.SableCompat;
 import org.violetmoon.botania.api.configdata.ConfigDataManager;
 import org.violetmoon.botania.api.configdata.LooniumStructureConfiguration;
 import org.violetmoon.botania.api.configdata.MobAttributeModifier;
@@ -481,7 +482,11 @@ public class LooniumBlockEntity extends FunctionalFlowerBlockEntity {
 		// structure ID and whether the position is inside a structure piece (false = only overall bounding box)
 		var structureMap = new Object2BooleanRBTreeMap<ResourceLocation>();
 		StructureManager structureManager = world.structureManager();
-		BlockPos pos = getBlockPos();
+		// On a sub-level the flower's block pos is a plot-grid cell far away from any generated terrain, so look the
+		// structures up at the world-space cell the flower currently occupies instead. Like in the plain world this
+		// only runs while no structures are detected yet (placement or block entity load), so the sub-level flying
+		// out of the structure afterwards keeps the attunement; this is a no-op in the plain world.
+		BlockPos pos = SableCompat.transformFromSable(world, getBlockPos());
 		Map<Structure, LongSet> structures = structureManager.getAllStructuresAt(pos);
 		for (Map.Entry<Structure, LongSet> entry : structures.entrySet()) {
 			Structure structure = entry.getKey();
