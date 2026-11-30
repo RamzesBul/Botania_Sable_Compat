@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import org.violetmoon.botania.common.block.block_entity.PlatformBlockEntity;
-import org.violetmoon.botania.neoforge.client.NeoForgePlatformModel;
+import org.violetmoon.botania.common.block.entity.PlatformBlockEntity;
+import org.violetmoon.botania.neoforge.client.model.NeoForgePlatformModel;
 
 @Mixin(PlatformBlockEntity.class)
 public abstract class PlatformBlockEntityNeoForgeMixin extends BlockEntity {
