@@ -141,7 +141,7 @@ public class HopperhockBlockEntity extends FunctionalFlowerBlockEntity implement
 					BlockInventoryAccess access = pos.equals(getBlockPos().relative(dir))
 							? adjacentInventories.get(dir)
 							: XplatAbstractions.instance().getInventoryAccess(level, pos, dir.getOpposite(), false);
-					return access.hasInventory() ? new InventoryTarget(pos.immutable(), access) : null;
+					return access != null && access.hasInventory() ? new InventoryTarget(pos.immutable(), access) : null;
 				});
 	}
 
