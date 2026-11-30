@@ -106,7 +106,7 @@ public class CorporeaFunnelBlockEntity extends BaseCorporeaBlockEntity implement
 						return null;
 					}
 					BlockInventoryAccess candidate = XplatAbstractions.instance().getInventoryAccess(level, pos, Direction.UP, false);
-					return candidate.hasInventory() ? candidate : null;
+					return candidate != null && candidate.hasInventory() ? candidate : null;
 				});
 		return access != null && access.insertEntirely(stack);
 	}
